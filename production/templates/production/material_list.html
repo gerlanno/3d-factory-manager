@@ -1,0 +1,137 @@
+{% extends 'base.html' %}
+{% load currency %}
+
+{% block title %}Materiais{% endblock %}
+{% block page_header %}Materiais{% endblock %}
+
+{% block content %}
+
+{% url 'production:material_create' as novo_material_url %}
+{% include 'partials/_page_header.html' with title="Materiais" subtitle="Gerenciamento de insumos utilizados na produção" action_button="Novo Material" action_url=novo_material_url %}
+
+<!-- Barra de Busca -->
+<div class="card shadow-sm mb-4 border-0">
+    <div class="card-body p-3">
+        <form method="GET" class="row gx-2 align-items-center">
+            <div class="col-md-4">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white border-end-0 text-muted">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                    </span>
+                    <input type="text" name="q" class="form-control border-start-0 ps-0" placeholder="Buscar material..." value="{{ request.GET.q }}">
+                </div>
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-outline-primary btn-sm">Buscar</button>
+            </div>
+            {% if request.GET.q %}
+            <div class="col-auto">
+                <a href="{% url 'production:material_list' %}" class="btn btn-outline-secondary btn-sm">Limpar</a>
+            </div>
+            {% endif %}
+        </form>
+    </div>
+</div>
+
+<!-- Tabela -->
+<div class="card shadow-sm border-0">
+    <div class="table-responsive">
+        <table class="table table-hover table-sm align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th class="ps-4">Nome</th>
+                    <th class="text-end">Custo Atual</th>
+                    <th class="text-center">Unidade</th>
+                    <th>Criado em</th>
+                    <th class="text-end pe-4">Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for material in materials %}
+                <tr>
+                    <td class="fw-medium text-dark ps-4">{{ material.name }}</td>
+                    <td class="text-end fw-semibold">
+                        R$ {{ material.average_cost_per_unit|floatformat:"-4" }} / {{ material.base_unit }}
+                        <div class="text-muted" style="font-size:.7rem;font-weight:400;">Custo vigente</div>
+                    </td>
+                    <td class="text-center">
+                        <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25">
+                            {{ material.base_unit }}
+                        </span>
+                    </td>
+                    <td class="text-muted small">{{ material.created_at|date:"d/m/Y" }}</td>
+                    <td class="text-end pe-4">
+                        <div class="btn-group">
+                            <a href="{% url 'production:material_purchases_list' material.id %}" class="btn btn-sm btn-outline-primary" title="Compras">
+                                <i class="fa-solid fa-box-seam me-1"></i>Compras
+                            </a>
+                            <a href="{% url 'production:material_edit' material.id %}" class="btn btn-sm btn-outline-secondary" title="Editar">
+                                <i class="fa-solid fa-pen"></i>
+                            </a>
+                            <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteModal{{ material.id }}" title="Excluir">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+
+                <!-- Modal de Exclusão -->
+                <div class="modal fade" id="deleteModal{{ material.id }}" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog modal-dialog-centered">
+                        <div class="modal-content border-0 shadow">
+                            <div class="modal-header border-bottom-0">
+                                <h5 class="modal-title fw-bold">Confirmar Exclusão</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body">
+                                Tem certeza que deseja excluir o material <strong>{{ material.name }}</strong>?
+                            </div>
+                            <div class="modal-footer border-top-0">
+                                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                                <form action="{% url 'production:material_delete' material.id %}" method="post" class="d-inline">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-danger">Excluir</button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {% empty %}
+                <tr>
+                    <td colspan="5" class="text-center text-muted py-5">
+                        <i class="fa-solid fa-boxes-stacked fs-2 d-block mb-2 text-light"></i>
+                        Nenhum material encontrado.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if is_paginated %}
+<nav class="mt-4" aria-label="Paginação">
+    <ul class="pagination justify-content-end mb-0">
+        {% if page_obj.has_previous %}
+        <li class="page-item">
+            <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}">Anterior</a>
+        </li>
+        {% else %}
+        <li class="page-item disabled"><span class="page-link">Anterior</span></li>
+        {% endif %}
+        <li class="page-item active">
+            <span class="page-link">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+        </li>
+        {% if page_obj.has_next %}
+        <li class="page-item">
+            <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}">Próximo</a>
+        </li>
+        {% else %}
+        <li class="page-item disabled"><span class="page-link">Próximo</span></li>
+        {% endif %}
+    </ul>
+</nav>
+{% endif %}
+
+{% endblock %}

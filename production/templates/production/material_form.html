@@ -1,0 +1,113 @@
+{% extends 'base.html' %}
+{% load currency %}
+
+{% block title %}
+{% if object %}Editar Material{% else %}Novo Material{% endif %}
+{% endblock %}
+
+{% block page_header %}
+{% if object %}Editar Material{% else %}Novo Material{% endif %}
+{% endblock %}
+
+{% block content %}
+
+{% if object %}
+{% include 'partials/_page_header.html' with title="Editar Material" subtitle="Modifique os dados do material abaixo." %}
+{% else %}
+{% include 'partials/_page_header.html' with title="Novo Material" subtitle="Cadastre um novo insumo para produção." %}
+{% endif %}
+
+<div class="card shadow-sm border-0">
+    <div class="card-body">
+        <form method="post" action="" novalidate>
+            {% csrf_token %}
+
+            <div class="row g-3">
+
+                <!-- Nome -->
+                <div class="col-md-8 mb-3">
+                    <label for="{{ form.name.id_for_label }}" class="form-label fw-semibold">
+                        Nome <span class="text-danger">*</span>
+                    </label>
+                    {{ form.name }}
+                    {% if form.name.errors %}
+                    <div class="invalid-feedback d-block">{{ form.name.errors.0 }}</div>
+                    {% endif %}
+                </div>
+
+                <!-- Unidade Base -->
+                <div class="col-md-4 mb-3">
+                    <label for="{{ form.base_unit.id_for_label }}" class="form-label fw-semibold">
+                        Unidade Base <span class="text-danger">*</span>
+                    </label>
+                    {{ form.base_unit }}
+                    <div class="form-text text-muted">Ex: g, ml, un, cm</div>
+                    {% if form.base_unit.errors %}
+                    <div class="invalid-feedback d-block">{{ form.base_unit.errors.0 }}</div>
+                    {% endif %}
+                </div>
+
+            </div>
+
+            <!-- Status -->
+            <div class="row mt-2">
+                <div class="col-12">
+                    <div class="form-check form-switch">
+                        {{ form.is_active }}
+                        <label class="form-check-label fw-semibold" for="{{ form.is_active.id_for_label }}">
+                            Ativo
+                        </label>
+                    </div>
+                    {% if form.is_active.errors %}
+                    <div class="invalid-feedback d-block">{{ form.is_active.errors.0 }}</div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Botões de Ação -->
+            <div class="d-flex justify-content-end gap-2 mt-4">
+                <a href="{% url 'production:material_list' %}" class="btn btn-outline-secondary">Cancelar</a>
+                <button type="submit" class="btn btn-primary">
+                    <i class="fa-solid fa-check me-1"></i> Salvar Material
+                </button>
+            </div>
+
+        </form>
+    </div>
+</div>
+
+{% if object %}
+<!-- Bloco: Custo Atual e Compras (somente em edição) -->
+<div class="card shadow-sm border-0 mt-4">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <div class="text-muted small fw-semibold text-uppercase mb-1" style="letter-spacing:.05em;">
+                    <i class="fa-solid fa-receipt me-1 text-primary"></i> Custo Atual
+                </div>
+                <div class="fs-4 fw-bold text-primary">
+                    R$ {{ object.average_cost_per_unit|floatformat:"-4" }}
+                    <span class="fs-6 text-muted fw-normal">/ {{ object.base_unit }}</span>
+                </div>
+                <div class="form-text text-muted mt-1">
+                    Baseado na última compra registrada. Atualizado automaticamente.
+                </div>
+            </div>
+            <a href="{% url 'production:material_purchases_list' object.id %}" class="btn btn-outline-primary">
+                <i class="fa-solid fa-box-seam me-1"></i> Ver Compras
+            </a>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        const firstInput = document.querySelector('form input:not([type="hidden"]):not([disabled])');
+        if (firstInput) firstInput.focus();
+    });
+</script>
+{% endblock %}

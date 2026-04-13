@@ -1,0 +1,122 @@
+{% extends 'base.html' %}
+{% load currency %}
+
+{% block title %}Compras — {{ material.name }}{% endblock %}
+{% block page_header %}Compras — {{ material.name }}{% endblock %}
+
+{% block content %}
+
+{% url 'production:material_purchase_create' material.id as nova_compra_url %}
+{% include 'partials/_page_header.html' with title="Compras — "|add:material.name subtitle="Histórico de entradas e variação de custo" action_button="+ Nova Compra" action_url=nova_compra_url %}
+
+<!-- Info do Material -->
+<div class="row mb-4 g-3">
+    <div class="col-md-auto">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body d-flex align-items-center gap-3 px-4 py-3">
+                <div>
+                    <div class="text-muted small fw-semibold text-uppercase" style="letter-spacing:.05em;">Custo Atual</div>
+                    <div class="fs-4 fw-bold text-primary">
+                        R$ {{ material.average_cost_per_unit|floatformat:"-4" }}
+                        <small class="fs-6 text-muted fw-normal">/ {{ material.base_unit }}</small>
+                    </div>
+                    <div class="text-muted" style="font-size:.7rem;">Baseado na última compra registrada.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-auto">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body d-flex align-items-center gap-3 px-4 py-3">
+                <div>
+                    <div class="text-muted small fw-semibold text-uppercase" style="letter-spacing:.05em;">Total de Compras</div>
+                    <div class="fs-4 fw-bold">{{ purchases|length }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-auto d-flex align-items-center ms-auto">
+        <a href="{% url 'production:material_edit' material.id %}" class="btn btn-outline-secondary">
+            <i class="fa-solid fa-pen me-1"></i> Editar Material
+        </a>
+    </div>
+</div>
+
+<!-- Tabela de Compras -->
+<div class="card shadow-sm border-0">
+    <div class="table-responsive">
+        <table class="table table-hover table-sm align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th class="ps-4">Data</th>
+                    <th>Fornecedor</th>
+                    <th>Nota / Pedido</th>
+                    <th class="text-end">Quantidade</th>
+                    <th class="text-end">Custo Total</th>
+                    <th class="text-end">Custo / {{ material.base_unit }}</th>
+                    <th class="text-end">Qtd. Restante</th>
+                    <th class="text-end pe-4"></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for purchase in purchases %}
+                <tr>
+                    <td class="ps-4 text-muted small">{{ purchase.purchase_date|date:"d/m/Y" }}</td>
+                    <td>
+                        {% if purchase.supplier %}
+                        <span class="fw-medium">{{ purchase.supplier.name }}</span>
+                        {% else %}
+                        <span class="text-muted small">—</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-muted small">
+                        {% if purchase.invoice_number %}
+                        {{ purchase.invoice_number }}
+                        {% else %}
+                        <span class="text-muted">—</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end fw-medium">{{ purchase.total_quantity|floatformat:0 }} {{ material.base_unit }}</td>
+                    <td class="text-end fw-medium">R$ {{ purchase.total_cost|currency_br }}</td>
+                    <td class="text-end fw-bold text-primary">R$ {{ purchase.calculated_unit_cost|floatformat:"-4" }}</td>
+                    <td class="text-end text-muted">
+                        {% if purchase.remaining_quantity is not None %}
+                        {{ purchase.remaining_quantity|floatformat:0 }} {{ material.base_unit }}
+                        {% else %}
+                        —
+                        {% endif %}
+                    </td>
+                    <td class="text-end pe-4">
+                        {% if purchase.id == latest_purchase_id %}
+                        <span class="badge bg-success-subtle text-success border border-success border-opacity-25 small">
+                            <i class="fa-solid fa-arrow-trend-up me-1"></i> Custo atual
+                        </span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="8" class="text-center text-muted py-5">
+                        <i class="fa-solid fa-box-open fs-2 d-block mb-2 text-light"></i>
+                        Nenhuma compra registrada para este material.
+                        <div class="mt-2">
+                            <a href="{% url 'production:material_purchase_create' material.id %}" class="btn btn-sm btn-primary">
+                                + Registrar primeira compra
+                            </a>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if purchases %}
+<div class="text-muted small mt-3 ps-1">
+    <i class="fa-solid fa-lock me-1 text-warning"></i>
+    Compras são imutáveis — o histórico de custos não pode ser alterado após o registro.
+</div>
+{% endif %}
+
+{% endblock %}

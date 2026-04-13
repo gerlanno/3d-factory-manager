@@ -1,0 +1,235 @@
+# Projeto Django: 3d-Factory-Manager
+
+Criação de um gerenciador de fábrica 3D com Django, estruturado em apps especializados para produção, marketplace, precificação, vendas, relatórios e analytics.
+
+---
+
+## Estrutura de Diretórios
+
+```
+3d-Factory-Manager/
+├── .venv/                        # Ambiente virtual
+├── factory_manager/              # Projeto Django principal
+│   ├── settings.py
+│   ├── urls.py
+│   └── wsgi.py
+├── core/                         # App core (User, SystemConfig)
+├── production/                   # App produção (Material, Product)
+├── marketplace/                  # App marketplace (Supplier)
+├── pricing/                      # App precificação (PriceSimulation)
+│   └── services.py               # Vazio - placeholder
+├── sales/                        # App vendas (Customer, Budget)
+├── reports/                      # App placeholder
+├── analytics/                    # App placeholder
+├── manage.py
+└── requirements.txt
+```
+
+---
+
+## Proposed Changes
+
+### Ambiente Virtual e Dependências
+
+#### [NEW] requirements.txt
+- `Django>=5.0`
+
+Comandos:
+```powershell
+python -m venv .venv
+.venv\Scripts\activate
+pip install django
+pip freeze > requirements.txt
+django-admin startproject factory_manager .
+```
+
+---
+
+### Configuração do Projeto
+
+#### [MODIFY] factory_manager/settings.py
+- `AUTH_USER_MODEL = 'core.CustomUser'`
+- `DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'`
+- `TIME_ZONE = 'UTC'`, `USE_TZ = True`
+- SQLite como banco padrão
+- Adicionar todos os apps em `INSTALLED_APPS`
+
+---
+
+### App: core
+
+#### [NEW] core/models.py
+
+```python
+# CustomUser — estende AbstractUser
+class CustomUser(AbstractUser):
+    ...  # campos padrão + campo extra: phone (opcional)
+
+# SystemConfig — singleton (apenas um registro)
+class SystemConfig(models.Model):
+    company_name = CharField
+    logo = ImageField (opcional)
+    currency = CharField (default='BRL')
+    # save() com validação singleton
+```
+
+**Managers:** `SystemConfigManager` com `get_or_create_singleton()`
+
+---
+
+### App: production
+
+#### [NEW] production/models.py
+
+```python
+class Material(models.Model):
+    name = CharField(unique=True)
+    unit = CharField  # ex: 'g', 'ml', 'un'
+    cost_per_unit = DecimalField(max_digits=12, decimal_places=4)
+    created_at = DateTimeField(auto_now_add=True)
+    updated_at = DateTimeField(auto_now=True)
+
+class Product(models.Model):
+    name = CharField
+    description = TextField
+    sku = CharField(unique=True)
+    sale_price = DecimalField(max_digits=10, decimal_places=2)
+    created_at / updated_at
+
+class ProductMaterial(models.Model):
+    product = FK(Product, PROTECT)
+    material = FK(Material, PROTECT)
+    quantity = DecimalField(max_digits=10, decimal_places=4)
+    # UniqueConstraint: (product, material)
+```
+
+---
+
+### App: marketplace
+
+#### [NEW] marketplace/models.py
+
+```python
+class Supplier(models.Model):
+    name = CharField
+    contact_email = EmailField
+    phone = CharField
+    created_at / updated_at
+
+class SupplierMaterial(models.Model):
+    supplier = FK(Supplier, PROTECT)
+    material = FK(Material, PROTECT)  # FK para production.Material
+    unit_price = DecimalField(max_digits=12, decimal_places=4)
+    is_preferred = BooleanField(default=False)
+    # UniqueConstraint: (supplier, material)
+```
+
+---
+
+### App: pricing
+
+#### [NEW] pricing/models.py
+
+```python
+class PriceSimulation(models.Model):
+    # IMUTÁVEL após criação — manager impede update
+    name = CharField
+    product = FK(Product, PROTECT)
+    created_by = FK(CustomUser, SET_NULL)
+    created_at = DateTimeField(auto_now_add=True)
+    total_cost = DecimalField(max_digits=12, decimal_places=2)
+    margin_percent = DecimalField(max_digits=5, decimal_places=2)
+    suggested_price = DecimalField(max_digits=12, decimal_places=2)
+
+class PriceSimulationItem(models.Model):
+    simulation = FK(PriceSimulation, PROTECT)
+    material = FK(Material, PROTECT)
+    quantity = DecimalField
+    unit_cost = DecimalField
+    total = DecimalField
+```
+
+**Manager:** `ImmutableSimulationManager` — sobrescreve `update()` para lançar exceção.
+
+#### [NEW] pricing/services.py
+Arquivo vazio com docstring de placeholder.
+
+---
+
+### App: sales
+
+#### [NEW] sales/models.py
+
+```python
+class Customer(models.Model):
+    name = CharField
+    email = EmailField(unique=True)
+    phone = CharField
+    created_at / updated_at
+
+class Budget(models.Model):
+    sequential_number = PositiveIntegerField
+    customer = FK(Customer, PROTECT)
+    created_by = FK(CustomUser, SET_NULL)
+    status = CharField (choices: DRAFT, SENT, APPROVED, REJECTED)
+    created_at / updated_at
+    # UniqueConstraint: sequential_number (por ano ou global)
+
+class BudgetItem(models.Model):
+    budget = FK(Budget, CASCADE)
+    product = FK(Product, PROTECT)
+    quantity = PositiveIntegerField
+    unit_price = DecimalField(max_digits=10, decimal_places=2)
+    total = DecimalField(max_digits=12, decimal_places=2)
+```
+
+---
+
+### Apps Placeholder
+
+#### [NEW] reports/models.py, analytics/models.py
+Arquivos vazios com comentário de placeholder.
+
+---
+
+### Admin
+
+#### [NEW] */admin.py para todos os apps
+- Registro básico de todos os models com `@admin.register`
+- `list_display` com campos principais
+- `search_fields` onde aplicável
+- `list_filter` onde aplicável
+- `readonly_fields` para campos de auditoria (created_at, updated_at)
+
+---
+
+## Verification Plan
+
+### Testes Automatizados (via CLI)
+
+```powershell
+# Ativar ambiente virtual
+.venv\Scripts\activate
+
+# 1. Verificar configuração do projeto (sem erros)
+python manage.py check
+
+# 2. Criar e aplicar migrations
+python manage.py makemigrations
+python manage.py migrate
+
+# 3. Criar superusuário para testar o admin
+python manage.py createsuperuser
+
+# 4. Rodar servidor de desenvolvimento
+python manage.py runserver
+```
+
+### Verificação Manual
+1. Acessar `http://127.0.0.1:8000/admin/` e fazer login
+2. Confirmar que todos os models aparecem no admin
+3. Confirmar que é possível criar registros via admin para cada app
+
+
+
+

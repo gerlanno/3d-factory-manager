@@ -1,0 +1,200 @@
+{% extends 'base.html' %}
+{% load currency %}
+
+{% block title %}Nova Compra — {{ material.name }}{% endblock %}
+{% block page_header %}Nova Compra — {{ material.name }}{% endblock %}
+
+{% block content %}
+
+{% include 'partials/_page_header.html' with title="Nova Compra" subtitle="Registrar entrada de material para "|add:material.name %}
+
+<div class="row g-4">
+
+    <!-- Formulário principal -->
+    <div class="col-lg-8">
+        <div class="card shadow-sm border-0">
+            <div class="card-body">
+
+                <!-- Material (readonly contextual) -->
+                <div class="mb-4 p-3 bg-light rounded-3 border">
+                    <div class="text-muted small fw-semibold text-uppercase mb-1" style="letter-spacing:.05em;">Material</div>
+                    <div class="fs-5 fw-bold">{{ material.name }}</div>
+                    <div class="text-muted small">Unidade base: <strong>{{ material.base_unit }}</strong></div>
+                </div>
+
+                <form method="post" action="" novalidate id="purchase-form">
+                    {% csrf_token %}
+
+                    <div class="row g-3">
+
+                        <!-- Fornecedor -->
+                        <div class="col-md-6 mb-3">
+                            <label for="{{ form.supplier.id_for_label }}" class="form-label fw-semibold">
+                                Fornecedor
+                            </label>
+                            {{ form.supplier }}
+                            {% if form.supplier.errors %}
+                            <div class="invalid-feedback d-block">{{ form.supplier.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+
+                        <!-- Nota / Pedido -->
+                        <div class="col-md-6 mb-3">
+                            <label for="{{ form.invoice_number.id_for_label }}" class="form-label fw-semibold">
+                                Nota / Número do Pedido
+                            </label>
+                            {{ form.invoice_number }}
+                            {% if form.invoice_number.errors %}
+                            <div class="invalid-feedback d-block">{{ form.invoice_number.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+
+                        <!-- Data da Compra -->
+                        <div class="col-md-4 mb-3">
+                            <label for="{{ form.purchase_date.id_for_label }}" class="form-label fw-semibold">
+                                Data da Compra <span class="text-danger">*</span>
+                            </label>
+                            {{ form.purchase_date }}
+                            {% if form.purchase_date.errors %}
+                            <div class="invalid-feedback d-block">{{ form.purchase_date.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+
+                        <!-- Quantidade Total -->
+                        <div class="col-md-4 mb-3">
+                            <label for="{{ form.total_quantity.id_for_label }}" class="form-label fw-semibold">
+                                Quantidade Total ({{ material.base_unit }}) <span class="text-danger">*</span>
+                            </label>
+                            <div class="input-group">
+                                {{ form.total_quantity }}
+                                <span class="input-group-text bg-light text-muted">{{ material.base_unit }}</span>
+                            </div>
+                            {% if form.total_quantity.errors %}
+                            <div class="invalid-feedback d-block">{{ form.total_quantity.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+
+                        <!-- Custo Total -->
+                        <div class="col-md-4 mb-3">
+                            <label for="{{ form.total_cost.id_for_label }}" class="form-label fw-semibold">
+                                Custo Total (R$) <span class="text-danger">*</span>
+                            </label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light text-muted">R$</span>
+                                {{ form.total_cost }}
+                            </div>
+                            {% if form.total_cost.errors %}
+                            <div class="invalid-feedback d-block">{{ form.total_cost.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+
+                        <!-- Observações -->
+                        <div class="col-12 mb-3">
+                            <label for="{{ form.notes.id_for_label }}" class="form-label fw-semibold">
+                                Observações
+                            </label>
+                            {{ form.notes }}
+                            {% if form.notes.errors %}
+                            <div class="invalid-feedback d-block">{{ form.notes.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+
+                    </div>
+
+                    <!-- Botões -->
+                    <div class="d-flex justify-content-end gap-2 mt-4">
+                        <a href="{% url 'production:material_purchases_list' material.id %}" class="btn btn-outline-secondary">
+                            Cancelar
+                        </a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fa-solid fa-check me-1"></i> Registrar Compra
+                        </button>
+                    </div>
+
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Painel lateral: Preview de Cálculo -->
+    <div class="col-lg-4">
+
+        <!-- Preview de custo -->
+        <div class="card shadow-sm border-0 mb-3" id="preview-card">
+            <div class="card-header border-0 bg-transparent pt-4 pb-2 px-4">
+                <h6 class="mb-0 fw-bold text-muted text-uppercase" style="font-size:.75rem;letter-spacing:.06em;">
+                    <i class="fa-solid fa-calculator me-2 text-primary"></i>Preview do Cálculo
+                </h6>
+            </div>
+            <div class="card-body px-4 pb-4">
+                <div class="text-muted small mb-1">
+                    Novo custo por <strong>{{ material.base_unit }}</strong> será:
+                </div>
+                <div id="preview-result" class="fs-3 fw-bold text-success">
+                    {% if preview_cost %}
+                    R$ {{ preview_cost }}
+                    {% else %}
+                    <span class="text-muted fs-5 fw-normal">— preencha os campos</span>
+                    {% endif %}
+                </div>
+                <hr>
+                <div class="text-muted small mt-1">
+                    Custo atual:
+                    <strong class="text-dark">R$ {{ material.average_cost_per_unit|floatformat:"-4" }} / {{ material.base_unit }}</strong>
+                    <div style="font-size:.7rem;" class="text-muted">Baseado na última compra registrada.</div>
+                </div>
+                <div id="preview-diff" class="mt-1 small"></div>
+            </div>
+        </div>
+
+        <!-- Aviso de imutabilidade -->
+        <div class="alert alert-warning border-0 shadow-sm small">
+            <i class="fa-solid fa-lock me-2"></i>
+            <strong>Atenção:</strong> depois de registrada, a compra <strong>não pode ser editada ou excluída</strong>.
+            O custo do material será <strong>atualizado automaticamente</strong>.
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Preview de cálculo em tempo real (sem Ajax)
+    const qtyInput = document.getElementById('{{ form.total_quantity.id_for_label }}');
+    const costInput = document.getElementById('{{ form.total_cost.id_for_label }}');
+    const previewResult = document.getElementById('preview-result');
+    const previewDiff = document.getElementById('preview-diff');
+    const currentCost = parseFloat("{{ material.average_cost_per_unit }}") || 0;
+
+    function updatePreview() {
+        const qty = parseFloat(qtyInput.value.replace(',', '.'));
+        const cost = parseFloat(costInput.value.replace(',', '.'));
+
+        if (!isNaN(qty) && qty > 0 && !isNaN(cost) && cost >= 0) {
+            const unitCost = cost / qty;
+            previewResult.innerHTML = 'R$ ' + unitCost.toFixed(4).replace('.', ',');
+
+            const diff = unitCost - currentCost;
+            if (currentCost > 0) {
+                const diffPct = ((diff / currentCost) * 100).toFixed(1);
+                const cls = diff > 0 ? 'text-danger' : diff < 0 ? 'text-success' : 'text-muted';
+                const icon = diff > 0 ? '↑' : diff < 0 ? '↓' : '=';
+                const sign = diff > 0 ? '+' : '';
+                previewDiff.innerHTML = `<span class="${cls}">${icon} ${sign}${diffPct}% em relação ao custo atual</span>`;
+            } else {
+                previewDiff.innerHTML = '';
+            }
+        } else {
+            previewResult.innerHTML = '<span class="text-muted fs-5 fw-normal">— preencha quantidade e custo</span>';
+            previewDiff.innerHTML = '';
+        }
+    }
+
+    qtyInput.addEventListener('input', updatePreview);
+    costInput.addEventListener('input', updatePreview);
+    updatePreview(); // Rodar no carregamento caso haja valores (re-render por erro)
+</script>
+{% endblock %}

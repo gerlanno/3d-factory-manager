@@ -1,0 +1,13 @@
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="page-title mb-0">{{ title }}</h2>
+        {% if subtitle %}
+        <small class="text-muted">{{ subtitle }}</small>
+        {% endif %}
+    </div>
+    {% if action_url and action_button %}
+    <a href="{{ action_url }}" class="btn btn-primary shadow-sm">
+        <i class="fa-solid fa-plus me-1"></i> {{ action_button }}
+    </a>
+    {% endif %}
+</div>

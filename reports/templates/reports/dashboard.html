@@ -1,0 +1,315 @@
+{% extends 'base.html' %}
+{% load currency %}
+
+{% block title %}Dashboard Executivo{% endblock %}
+{% block page_header %}Dashboard Executivo{% endblock %}
+
+{% block extra_css %}
+<style>
+    .kpi-card {
+        border-left: 4px solid var(--bs-primary);
+        border-radius: .5rem;
+        background: var(--surface-color);
+    }
+
+    .kpi-title {
+        font-size: 0.85rem;
+        font-weight: bold;
+        color: var(--text-muted);
+        text-transform: uppercase;
+    }
+
+    .kpi-value {
+        font-size: 1.8rem;
+        font-weight: bold;
+        color: var(--bs-body-color);
+    }
+
+    .table-rounded {
+        border-radius: .5rem;
+        overflow: hidden;
+        box-shadow: var(--surface-shadow);
+    }
+
+    .chart-container {
+        position: relative;
+        height: 300px;
+        width: 100%;
+    }
+
+    .top-filter-card {
+        border-radius: 0.5rem;
+        background: var(--surface-color);
+        border: 1px solid var(--surface-border);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Filtros Compactos no Topo -->
+<div class="top-filter-card p-3 mb-4 shadow-sm">
+    <form method="GET" class="row align-items-end g-2">
+        <div class="col-md-3">
+            <label for="start_date" class="form-label small fw-bold text-muted mb-1">Data Inicial</label>
+            <input type="date" id="start_date" name="start_date" class="form-control form-control-sm" value="{{ start_date }}">
+        </div>
+        <div class="col-md-3">
+            <label for="end_date" class="form-label small fw-bold text-muted mb-1">Data Final</label>
+            <input type="date" id="end_date" name="end_date" class="form-control form-control-sm" value="{{ end_date }}">
+        </div>
+        <div class="col-md-3">
+            <button type="submit" class="btn btn-primary btn-sm px-3">Filtrar</button>
+            <a href="{% url 'reports:dashboard' %}" class="btn btn-outline-secondary btn-sm ms-1">Limpar</a>
+        </div>
+    </form>
+</div>
+
+<!-- Cards Superiores -->
+<div class="row mb-4 g-3">
+    <div class="col-md-3">
+        <div class="card kpi-card shadow-sm h-100 p-3">
+            <div class="kpi-title">Lucro Total Real</div>
+            <div class="kpi-value text-success">{{ total_profit|currency_br }}</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card kpi-card shadow-sm h-100 p-3" style="border-left-color: #dc3545">
+            <div class="kpi-title">Taxa de Falha</div>
+            <div class="kpi-value">{{ failure_rate }}%</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card kpi-card shadow-sm h-100 p-3" style="border-left-color: #ffc107">
+            <div class="kpi-title">Uso de Capacidade</div>
+            <div class="kpi-value">{{ capacity.usage_percent }}%</div>
+            <div class="text-muted small">{{ capacity.hours_used }}h / {{ capacity.hours_available }}h</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card kpi-card shadow-sm h-100 p-3" style="border-left-color: #198754">
+            <div class="kpi-title">Margem Real Média</div>
+            <div class="kpi-value">{{ margin_analysis.average_real_margin }}%</div>
+            <div class="text-muted small">Prevista: {{ margin_analysis.average_expected_margin }}% (Dif: {{ margin_analysis.difference_percent }}%)</div>
+        </div>
+    </div>
+</div>
+
+<!-- Gráficos -->
+<div class="row mb-4 g-4">
+    <!-- Gráfico de Pizza (Receita por Canal) -->
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <h6 class="fw-bold text-secondary mb-3">Receita por Canal</h6>
+                <div class="chart-container">
+                    <canvas id="channelChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- Gráfico de Barras Empilhadas (Top 5 Produtos) -->
+    <div class="col-md-8">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <h6 class="fw-bold text-secondary mb-3">Top 5 Produtos (Receita vs Custo Rateado)</h6>
+                <div class="chart-container">
+                    <canvas id="productChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Tabelas Compactas (Top 5) -->
+<div class="row g-4">
+    <!-- Tabela Canais -->
+    <div class="col-md-5">
+        <h6 class="fw-bold text-secondary mb-2">📡 Rentabilidade por Canal (Top 5)</h6>
+        <div class="table-responsive table-rounded bg-white">
+            <table class="table table-sm table-hover table-striped mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Canal</th>
+                        <th class="text-end">Receita</th>
+                        <th class="text-end">Custo</th>
+                        <th class="text-end">Lucro</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in profit_by_channel|slice:":5" %}
+                    <tr>
+                        <td class="fw-bold">{{ row.channel_name }}</td>
+                        <td class="text-end text-primary">{{ row.total_revenue|currency_br }}</td>
+                        <td class="text-end text-danger">{{ row.total_cost|currency_br }}</td>
+                        <td class="text-end text-success fw-bold">{{ row.total_profit|currency_br }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="4" class="text-center text-muted py-2">Sem registros.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Tabela Produtos -->
+    <div class="col-md-4">
+        <h6 class="fw-bold text-secondary mb-2">📦 Top 5 Produtos (Rateio)</h6>
+        <div class="table-responsive table-rounded bg-white">
+            <table class="table table-sm table-hover table-striped mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Produto</th>
+                        <th class="text-end">Receita</th>
+                        <th class="text-end">Lucro</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in profit_by_product|slice:":5" %}
+                    <tr>
+                        <td class="fw-bold text-truncate" style="max-width: 150px;" title="{{ row.product_name }}">{{ row.product_name }}</td>
+                        <td class="text-end text-primary">{{ row.total_revenue|currency_br }}</td>
+                        <td class="text-end text-success fw-bold">{{ row.total_profit|currency_br }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="3" class="text-center text-muted py-2">Sem registros.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Tabela ROI -->
+    <div class="col-md-3">
+        <h6 class="fw-bold text-secondary mb-2">⚙️ ROI por Máquina</h6>
+        <div class="table-responsive table-rounded bg-white border border-light">
+            <table class="table table-sm table-hover mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Máquina</th>
+                        <th class="text-center">ROI</th>
+                        <th class="text-end">Lucro Atribuído</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for printer in roi_by_printer|slice:":5" %}
+                    <tr>
+                        <td class="fw-bold text-truncate" style="max-width: 100px;" title="{{ printer.printer_name }}">{{ printer.printer_name }}</td>
+                        <td class="text-center">
+                            <span class="badge {% if printer.roi >= 1 %}bg-success{% elif printer.roi > 0 %}bg-warning text-dark{% else %}bg-danger{% endif %}">
+                                {{ printer.roi|floatformat:2 }}x
+                            </span>
+                        </td>
+                        <td class="text-end text-success fw-bold">{{ printer.total_profit|currency_br }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="3" class="text-center text-muted py-2">Nenhum ROI mapeado.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+    // Recupera dados JSON passados pela Django View
+    const channelData = JSON.parse('{{ channel_chart_data|escapejs }}');
+    const productData = JSON.parse('{{ product_chart_data|escapejs }}');
+
+    // Utilitário de formatação BRL pro Tooltip do Gráfico
+    const formatBRL = (value) => {
+        return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
+    };
+
+    // 1. Gráfico de Pizza (Receita por Canal)
+    const ctxChannel = document.getElementById('channelChart').getContext('2d');
+    new Chart(ctxChannel, {
+        type: 'pie',
+        data: {
+            labels: channelData.labels,
+            datasets: [{
+                data: channelData.data,
+                backgroundColor: ['#0d6efd', '#198754', '#ffc107', '#dc3545', '#6f42c1'],
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { position: 'bottom' },
+                tooltip: {
+                    callbacks: {
+                        label: function (context) {
+                            return ' ' + context.label + ': ' + formatBRL(context.raw);
+                        }
+                    }
+                }
+            }
+        }
+    });
+
+    // 2. Gráfico de Barras Empilhadas (Top 5 Produtos)
+    const ctxProduct = document.getElementById('productChart').getContext('2d');
+
+    // Para obter o custo no Stacked, subtraímos Revenue - Profit 
+    // OBS: O custo total rateado não veio nativamente, mas Receita - Lucro = Custo.
+    const productCosts = productData.revenue.map((rev, index) => rev - productData.profit[index]);
+
+    new Chart(ctxProduct, {
+        type: 'bar',
+        data: {
+            labels: productData.labels,
+            datasets: [
+                {
+                    label: 'Lucro Líquido Rateado',
+                    data: productData.profit,
+                    backgroundColor: '#198754', // Sucesso
+                    stack: 'Stack 0',
+                },
+                {
+                    label: 'Custo Rateado',
+                    data: productCosts,
+                    backgroundColor: '#dc3545', // Danger
+                    stack: 'Stack 0',
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                x: { stacked: true },
+                y: {
+                    stacked: true,
+                    ticks: {
+                        callback: function (value) {
+                            return formatBRL(value);
+                        }
+                    }
+                }
+            },
+            plugins: {
+                tooltip: {
+                    callbacks: {
+                        label: function (context) {
+                            return ' ' + context.dataset.label + ': ' + formatBRL(context.raw);
+                        }
+                    }
+                }
+            }
+        }
+    });
+</script>
+{% endblock %}
